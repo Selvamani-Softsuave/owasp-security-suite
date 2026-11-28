@@ -1,0 +1,134 @@
+# ==============================================================================
+# OWASP Security Suite - Reusable Target Configuration Template
+# Copy this file to targets/<your-project>.yaml and update values for your app.
+# Supports ${ENV_VAR} and ${ENV_VAR:-default} substitution for secrets.
+# ==============================================================================
+
+project_name: "my-application"
+environment: "local"  # Allowed: local | dev | qa | staging (never production)
+
+base_urls:
+  frontend: "http://localhost:3000"
+  api: "http://localhost:8000"
+
+auth:
+  adapter: "jwt_login"
+  login_endpoint: "/api/auth/login"
+  method: "POST"           # POST | PUT
+  payload_format: "json"   # json | form
+  username_field: "email"
+  password_field: "password"
+  token_json_path: "access_token"  # Supports dotted paths like "data.accessToken"
+  token_prefix: "Bearer"
+  header_name: "Authorization"
+
+  # Optional browser login configuration for Playwright checks (Tier 1 A04)
+  frontend_login:
+    login_path: "/login"
+    username_selector: "input[type='email'], input[name='email']"
+    password_selector: "input[type='password']"
+    submit_selector: "button[type='submit']"
+    post_login_wait_ms: 1500
+
+  personas:
+    user_a:
+      username: "${SEC_USER_A_EMAIL:-user_a@example.local}"
+      password: "${SEC_USER_A_PASSWORD:-ChangeMeUserA!}"
+      user_id: "101"
+    user_b:
+      username: "${SEC_USER_B_EMAIL:-user_b@example.local}"
+      password: "${SEC_USER_B_PASSWORD:-ChangeMeUserB!}"
+      user_id: "102"
+    admin:
+      username: "${SEC_ADMIN_EMAIL:-admin@example.local}"
+      password: "${SEC_ADMIN_PASSWORD:-ChangeMeAdmin!}"
+      user_id: "1"
+
+discovery:
+  # OpenAPI/Swagger JSON URL (relative to base_urls.api or full URL/local file)
+  openapi_url: "/openapi.json"
+  # Fallback Postman Collection JSON file if OpenAPI is unavailable
+  postman_collection_path: null
+  public_paths:
+    - "/health"
+    - "/api/health"
+    - "/api/auth/login"
+    - "/api/auth/register"
+    - "/docs"
+    - "/openapi.json"
+  excluded_paths:
+    - "/api/auth/logout"
+    - "/api/webhooks/*"
+  admin_paths:
+    - "/api/admin/*"
+  # Optional manual endpoints if neither OpenAPI nor Postman is available
+  fallback_endpoints: []
+
+security_checks:
+  tier1:
+    bola_idor_resources:
+      - endpoint_template: "/api/orders/{id}"
+        method: "GET"
+        owner_persona: "user_a"
+        attacker_persona: "user_b"
+        resource_id_a: "101"
+    allowed_cors_origins:
+      - "http://localhost:3000"
+    required_headers:
+      - "Content-Security-Policy"
+      - "X-Frame-Options"
+      - "X-Content-Type-Options"
+      - "Strict-Transport-Security"
+      - "Referrer-Policy"
+    frontend_paths_to_check:
+      - "/"
+    sensitive_storage_key_patterns:
+      - "token"
+      - "jwt"
+      - "auth"
+      - "secret"
+      - "password"
+      - "session"
+      - "api_key"
+      - "refresh"
+
+  tier2:
+    rate_limited_endpoints:
+      - path: "/api/auth/login"
+        method: "POST"
+        persona: "anonymous"
+        payload:
+          email: "rate-check@example.local"
+          password: "invalid-password"
+        requests_count: 20
+        expected_status: 429
+    csrf_endpoints:
+      - path: "/api/profile"
+        method: "PATCH"
+        persona: "user_a"
+        payload:
+          displayName: "Security Test"
+        anti_csrf_header: "X-CSRF-Token"
+        evil_origin: "https://evil.example.com"
+    mass_assignment_endpoints:
+      - path: "/api/users/me"
+        method: "PATCH"
+        persona: "user_a"
+        valid_payload:
+          displayName: "Regular User"
+        restricted_fields:
+          role: "admin"
+          isVerified: true
+        verify_get_path: "/api/users/me"
+    concurrency_endpoints:
+      - path: "/api/coupons/redeem"
+        method: "POST"
+        persona: "user_a"
+        payload:
+          code: "TEST-SINGLE-USE"
+        concurrent_requests: 10
+        max_success_count: 1
+
+timeouts:
+  http_timeout_seconds: 10.0
+  browser_timeout_ms: 15000

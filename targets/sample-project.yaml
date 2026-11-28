@@ -1,0 +1,135 @@
+# Sample project configuration for a local full-stack web application
+project_name: "sample-project"
+environment: "local"
+
+base_urls:
+  frontend: "http://127.0.0.1:3000"
+  api: "http://127.0.0.1:8000"
+
+auth:
+  adapter: "jwt_login"
+  login_endpoint: "/api/v1/auth/login"
+  method: "POST"
+  payload_format: "json"
+  username_field: "email"
+  password_field: "password"
+  token_json_path: "access_token"
+  token_prefix: "Bearer"
+  header_name: "Authorization"
+  frontend_login:
+    login_path: "/login"
+    username_selector: "input[name='email']"
+    password_selector: "input[name='password']"
+    submit_selector: "button[type='submit']"
+    post_login_wait_ms: 1000
+  personas:
+    user_a:
+      username: "${SAMPLE_USER_A_EMAIL:-alice@sample.local}"
+      password: "${SAMPLE_USER_A_PASS:-SampleAlicePass123!}"
+      user_id: "1"
+    user_b:
+      username: "${SAMPLE_USER_B_EMAIL:-bob@sample.local}"
+      password: "${SAMPLE_USER_B_PASS:-SampleBobPass123!}"
+      user_id: "2"
+    admin:
+      username: "${SAMPLE_ADMIN_EMAIL:-admin@sample.local}"
+      password: "${SAMPLE_ADMIN_PASS:-SampleAdminPass123!}"
+      user_id: "99"
+
+discovery:
+  openapi_url: "/openapi.json"
+  postman_collection_path: null
+  public_paths:
+    - "/health"
+    - "/api/v1/health"
+    - "/api/v1/auth/login"
+    - "/openapi.json"
+    - "/docs"
+  excluded_paths:
+    - "/api/v1/auth/logout"
+  admin_paths:
+    - "/api/v1/admin/*"
+  fallback_endpoints:
+    - path: "/api/v1/users/me"
+      method: "GET"
+      requires_auth: true
+      is_admin: false
+    - path: "/api/v1/orders/{id}"
+      method: "GET"
+      requires_auth: true
+      is_admin: false
+    - path: "/api/v1/admin/users"
+      method: "GET"
+      requires_auth: true
+      is_admin: true
+
+security_checks:
+  tier1:
+    bola_idor_resources:
+      - endpoint_template: "/api/v1/orders/{id}"
+        method: "GET"
+        owner_persona: "user_a"
+        attacker_persona: "user_b"
+        resource_id_a: "1001"
+    allowed_cors_origins:
+      - "http://127.0.0.1:3000"
+      - "http://localhost:3000"
+    required_headers:
+      - "Content-Security-Policy"
+      - "X-Frame-Options"
+      - "X-Content-Type-Options"
+      - "Strict-Transport-Security"
+      - "Referrer-Policy"
+    frontend_paths_to_check:
+      - "/"
+      - "/login"
+    sensitive_storage_key_patterns:
+      - "token"
+      - "jwt"
+      - "auth"
+      - "secret"
+      - "password"
+      - "session"
+      - "api_key"
+      - "refresh"
+
+  tier2:
+    rate_limited_endpoints:
+      - path: "/api/v1/auth/login"
+        method: "POST"
+        persona: "anonymous"
+        payload:
+          email: "rate-limit-probe@sample.local"
+          password: "wrong-password"
+        requests_count: 15
+        expected_status: 429
+    csrf_endpoints:
+      - path: "/api/v1/users/me"
+        method: "PATCH"
+        persona: "user_a"
+        payload:
+          display_name: "Alice"
+        anti_csrf_header: "X-CSRF-Token"
+        evil_origin: "https://evil.example.com"
+    mass_assignment_endpoints:
+      - path: "/api/v1/users/me"
+        method: "PATCH"
+        persona: "user_a"
+        valid_payload:
+          display_name: "Alice"
+        restricted_fields:
+          role: "admin"
+          isVerified: true
+        verify_get_path: "/api/v1/users/me"
+    concurrency_endpoints:
+      - path: "/api/v1/vouchers/redeem"
+        method: "POST"
+        persona: "user_a"
+        payload:
+          code: "ONCE-2026"
+        concurrent_requests: 8
+        max_success_count: 1
+
+timeouts:
+  http_timeout_seconds: 10.0
+  browser_timeout_ms: 15000

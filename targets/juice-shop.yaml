@@ -1,0 +1,103 @@
+# Local OWASP Juice Shop lab target configuration
+project_name: "juice-shop"
+environment: "local"
+auto_seed: "juice_shop"
+
+base_urls:
+  frontend: "http://localhost:3000"
+  api: "http://localhost:3000"
+
+auth:
+  adapter: "jwt_login"
+  login_endpoint: "/rest/user/login"
+  method: "POST"
+  payload_format: "json"
+  username_field: "email"
+  password_field: "password"
+  token_json_path: "authentication.token"
+  user_id_json_path: "authentication.bid"
+  token_prefix: "Bearer"
+  header_name: "Authorization"
+  personas:
+    user_a:
+      username: "${JUICE_USER_A_EMAIL:-user_a@test.local}"
+      password: "${JUICE_USER_A_PASS:-JuiceTestUserA123!}"
+    user_b:
+      username: "${JUICE_USER_B_EMAIL:-user_b@test.local}"
+      password: "${JUICE_USER_B_PASS:-JuiceTestUserB123!}"
+
+discovery:
+  openapi_url: null
+  postman_collection_path: null
+  public_paths:
+    - "/"
+    - "/rest/products/search"
+    - "/rest/user/login"
+  excluded_paths: []
+  admin_paths:
+    - "/api/Users/"
+  static_endpoints:
+    - path: "/"
+      method: "GET"
+      requires_auth: false
+      is_admin: false
+    - path: "/rest/products/search"
+      method: "GET"
+      requires_auth: false
+      is_admin: false
+    - path: "/rest/user/login"
+      method: "POST"
+      requires_auth: false
+      is_admin: false
+    - path: "/api/Feedbacks/"
+      method: "GET"
+      requires_auth: true
+      is_admin: false
+    - path: "/api/Feedbacks/"
+      method: "POST"
+      requires_auth: true
+      is_admin: false
+    - path: "/api/Cards/"
+      method: "GET"
+      requires_auth: true
+      is_admin: false
+    - path: "/api/Addresss/"
+      method: "GET"
+      requires_auth: true
+      is_admin: false
+    - path: "/api/Users/"
+      method: "GET"
+      requires_auth: true
+      is_admin: true
+
+security_checks:
+  tier1:
+    bola_idor_resources:
+      - endpoint_template: "/rest/basket/{id}"
+        method: "GET"
+        owner_persona: "user_b"
+        attacker_persona: "user_a"
+        resource_id_a: "{user_b_basket_id}"
+    allowed_cors_origins:
+      - "http://localhost:3000"
+    required_headers:
+      - "Content-Security-Policy"
+      - "X-Frame-Options"
+      - "X-Content-Type-Options"
+      - "Strict-Transport-Security"
+      - "Referrer-Policy"
+    frontend_paths_to_check:
+      - "/"
+    sensitive_storage_key_patterns:
+      - "token"
+      - "jwt"
+      - "auth"
+      - "secret"
+      - "password"
+      - "session"
+      - "api_key"
+      - "refresh"
+
+timeouts:
+  http_timeout_seconds: 10.0
+  browser_timeout_ms: 15000
